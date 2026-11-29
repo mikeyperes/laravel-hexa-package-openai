@@ -4,7 +4,10 @@ namespace hexa_package_openai\Services;
 
 use hexa_core\AI\Contracts\AiTransactionRecorder;
 use hexa_core\Models\Setting;
-use Illuminate\Support\Facades\Http;
+use GuzzleHttp\Psr7\MultipartStream;
+use GuzzleHttp\Utils;
+use hexa_core\Security\Http\OutboundHttpException;
+use hexa_core\Security\Http\SafeOutboundHttpClient;
 
 /**
  * WhisperService -- handles audio transcription via OpenAI Whisper API.
@@ -14,6 +17,8 @@ class WhisperService
     private const MODEL = 'whisper-1';
 
     private const PRICE_PER_MINUTE_USD = 0.006;
+
+    private const MAX_MULTIPART_BYTES = 80 * 1024 * 1024;
 
     /**
      * Transcribe an audio file using OpenAI Whisper API.
@@ -88,14 +93,31 @@ class WhisperService
         ]);
 
         try {
-            $response = Http::withHeaders([
-                'Authorization' => 'Bearer '.$apiKey,
-            ])->attach(
-                'file', $audioData, $filename
-            )->post('https://api.openai.com/v1/audio/transcriptions', [
-                'model' => self::MODEL,
-                'language' => $language,
-                'response_format' => 'verbose_json',
+            // Summary: Send the same multipart audio request over Core's guarded transport.
+            // Issue: The Laravel attachment request used its own connection outside Core.
+            // Solution: Keep Guzzle's multipart encoding and pass its bounded bytes to the pinned client.
+            // Test: test_transcription_logs_duration_and_provider_estimated_cost.
+            $multipart = new MultipartStream([
+                ['name' => 'model', 'contents' => self::MODEL],
+                ['name' => 'language', 'contents' => $language],
+                ['name' => 'response_format', 'contents' => 'verbose_json'],
+                ['name' => 'file', 'contents' => $audioData, 'filename' => $filename],
+            ]);
+            if ($multipart->getSize() > self::MAX_MULTIPART_BYTES) {
+                throw new OutboundHttpException('request_body_too_large');
+            }
+
+            $response = app(SafeOutboundHttpClient::class)->request('POST', 'https://api.openai.com/v1/audio/transcriptions', [
+                'headers' => [
+                    'Authorization' => 'Bearer '.$apiKey,
+                    'Content-Type' => 'multipart/form-data; boundary='.$multipart->getBoundary(),
+                    'User-Agent' => Utils::defaultUserAgent(),
+                ],
+                'body' => (string) $multipart,
+                'timeout' => 30,
+                'max_request_bytes' => self::MAX_MULTIPART_BYTES,
+                'max_redirects' => 5,
+                'max_bytes' => 16 * 1024 * 1024,
             ]);
 
             if ($response->successful()) {
@@ -108,9 +130,9 @@ class WhisperService
                 }
 
                 $span->succeed([
-                    'provider_request_id' => $response->header('x-request-id'),
+                    'provider_request_id' => implode(', ', $response->headerValues('x-request-id')),
                     'model' => self::MODEL,
-                    'http_status' => $response->status(),
+                    'http_status' => $response->status,
                     'finish_reason' => 'transcribed',
                     'usage' => $usage,
                     'response_metadata' => [
@@ -124,11 +146,11 @@ class WhisperService
             }
 
             $body = $response->json();
-            $errorMsg = $body['error']['message'] ?? ('HTTP '.$response->status());
+            $errorMsg = $body['error']['message'] ?? ('HTTP '.$response->status);
             $span->fail($errorMsg, [
-                'provider_request_id' => $response->header('x-request-id'),
+                'provider_request_id' => implode(', ', $response->headerValues('x-request-id')),
                 'model' => self::MODEL,
-                'http_status' => $response->status(),
+                'http_status' => $response->status,
                 'error_type' => $body['error']['type'] ?? 'openai_http_error',
                 'error_code' => $body['error']['code'] ?? null,
                 'usage' => is_array($body['usage'] ?? null) ? $body['usage'] : [],
