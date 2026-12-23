@@ -46,3 +46,9 @@ Config `config/openai.php`: `version`, `pages`.
 ## Tests
 
 `tests/` holds 2 test file(s). Run them from the host app with `php artisan test packages/hexawebsystems/./tests`.
+
+## Streaming library
+
+Resolve hexa_package_openai\Api\ChatClient. Call models() or test() to check access. chat(system, question, model, options) and stream(system, question, model, emit, options) return text, model, request_id, native_usage, input_tokens (including cache reads and writes), cached_input_tokens, cache_write_tokens, output_tokens (including reasoning), and thinking_tokens (null if unavailable). The stream callback receives only visible text. Options include max_tokens, temperature and thinking (off, low, medium, high where supported). A failed or incomplete stream raises an exception. Use Core model policy and encrypted credentials. No changes to existing service methods.
+
+The new client supports the existing ChatGPT API key when no OpenAI key is configured. Whisper keeps its original credential lookup.
