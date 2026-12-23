@@ -42,7 +42,7 @@ final class ChatClient
             'headers' => $this->headers(), 'timeout' => 20, 'max_redirects' => 0, 'https_only' => true,
         ]);
         if (!$r->successful()) {
-            throw new RuntimeException('provider_http_'.$r->status);
+            throw ProviderError::response($r->status,$r->body);
         }
         return array_values(array_filter(array_map(static fn ($row) => preg_replace('~^models/~', '', $row['id'] ?? $row['name'] ?? ''), $r->json()['data'] ?? [])));
     }
@@ -56,6 +56,29 @@ final class ChatClient
         } catch (\Throwable) {
             return ['success' => false, 'message' => $this->configured() ? 'Connection failed.' : 'API key missing.'];
         }
+    }
+
+    /** Produce one native text vector and exact input token usage for any consumer. */
+    public function embed(string $text, string $model): array
+    {
+        if (trim($text) === '' || !preg_match('/^[a-zA-Z0-9.-]+$/D',$model)) {
+            throw new RuntimeException('invalid_embedding_input');
+        }
+        $response = app(SafeOutboundHttpClient::class)->request('POST',self::BASE.'/embeddings',[
+            'headers'=>$this->headers()+['Content-Type'=>'application/json'],
+            'body'=>json_encode(['input'=>$text,'model'=>$model,'encoding_format'=>'float'],JSON_THROW_ON_ERROR),
+            'timeout'=>30,'https_only'=>true,'max_redirects'=>0,
+        ]);
+        if (!$response->successful()) {
+            throw ProviderError::response($response->status,$response->body);
+        }
+        $data = $response->json();
+        $vector = $data['data'][0]['embedding'] ?? null;
+        if (!is_array($vector) || !$vector || !isset($data['usage']['prompt_tokens'])) {
+            throw new RuntimeException('missing_embedding_usage');
+        }
+        return ['provider'=>'openai','model'=>$data['model'] ?? $model,'vector'=>$vector,
+            'input_tokens'=>(int)$data['usage']['prompt_tokens'],'native_usage'=>$data['usage']];
     }
 
     /** Collect the same response and counters as the streaming API. */

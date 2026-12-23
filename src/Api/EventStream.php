@@ -60,9 +60,7 @@ final class EventStream
             'https_only' => true, 'timeout' => 60, 'max_bytes' => 4194304,
         ]);
         if (!$response->successful()) {
-            $code = json_decode($response->body,true)['error']['code'] ?? '';
-            $suffix = in_array($code,['insufficient_quota','rate_limit_exceeded','billing_hard_limit_reached'],true) ? '_'.$code : '';
-            throw new RuntimeException('provider_http_'.$response->status.$suffix);
+            throw ProviderError::response($response->status,$response->body);
         }
     }
 }
