@@ -6,4 +6,7 @@ The connection to OpenAI.
 
 ## How to call it
 
-- Call `hexa_package_openai\Api\ProviderError`
+- Call `hexa_package_openai\Api\ChatClient`: `chat`, `stream`, `embed`, `models`, `test` and `configured`.
+- Call `hexa_package_openai\Api\ProviderError`: the error a refused request throws, with a short code.
+- Call `hexa_package_openai\Services\WhisperService`: turns a recording into text.
+- Call `hexa_package_openai\Services\OpenAiApiService`: the saved key, the model list and the connection test.
