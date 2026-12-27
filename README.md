@@ -44,6 +44,20 @@ Pages and calls, behind Hexa Core's sign-in and role checks:
 - `POST /settings/openai/test` (`settings.openai.test`): the Test button, which lists the models.
 - `POST /api/transcribe` (`openai.transcribe`): a recording from the browser, answered with its text.
 
+### Options and answers of the chat client
+
+Resolve hexa_package_openai\Api\ChatClient. Call models() or test() to check access. chat(system, question, model, options) and stream(system, question, model, emit, options) return text, model, request_id, native_usage, input_tokens (including cache reads and writes), cached_input_tokens, cache_write_tokens, output_tokens (including reasoning), and thinking_tokens (null if unavailable). The stream callback receives only visible text. Options include max_tokens, temperature and thinking (off, low, medium, high where supported). A failed or incomplete stream raises an exception. Use Core model policy and encrypted credentials. No changes to existing service methods.
+
+The new client supports the existing ChatGPT API key when no OpenAI key is configured. Whisper keeps its original credential lookup.
+
+### Error codes
+
+The chat client raises Api\ProviderError for an HTTP rejection. Its status, providerCode and reason properties distinguish account limits, authorization and transient rate limits. The exception message remains provider_http_ followed by the HTTP status. Raw response bodies stay private.
+
+### Text vectors in detail
+
+Call Api\ChatClient::embed with plain text and a model ID such as text-embedding-3-small. The result includes provider, model, vector, input_tokens and native_usage. The returned token count comes from the embeddings API usage object. The caller controls pricing, budgeting and storage.
+
 ## Settings
 
 - `openai_api_key`: the API key, made at https://platform.openai.com/api-keys and saved as a Hexa Core setting on the settings page.
