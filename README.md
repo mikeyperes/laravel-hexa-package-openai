@@ -5,7 +5,7 @@ Connects the app to OpenAI: chat answers, text vectors, and turning a recording 
 ## Identity
 
 - Kind: Laravel package, a connector to an outside service
-- Version: `2.2.1`
+- Version: `2.2.2`
 - Composer name: `hexawebsystems/laravel-hexa-package-openai`
 - PHP namespace: `hexa_package_openai`
 - Package slug: `openai`

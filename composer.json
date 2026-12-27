@@ -2,7 +2,7 @@
     "name": "hexawebsystems/laravel-hexa-package-openai",
     "description": "OpenAI Integration — Whisper audio transcription and OpenAI API services for Hexa Web Systems.",
     "type": "library",
-    "version": "2.2.1",
+    "version": "2.2.2",
     "license": "proprietary",
     "require": {
         "php": "^8.2",

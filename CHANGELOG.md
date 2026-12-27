@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.2 - 2026-12-26
+- Fixed: the package no longer loads database changes from a folder it never had. It keeps no table, so nothing changes for users.
+
 ## 2.2.1 - 2026-12-26
 - Changed: Every package it needs now names a minimum version: Hexa Core.
 - Added: `OWNS.md` lists what only this package may contain.

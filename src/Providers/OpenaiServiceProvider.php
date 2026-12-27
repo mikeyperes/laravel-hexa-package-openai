@@ -7,7 +7,7 @@ use hexa_package_openai\Services\WhisperService;
 use hexa_package_openai\Services\OpenAiApiService;
 
 /**
- * OpenaiServiceProvider -- registers OpenAI package services, routes, views, and migrations.
+ * OpenaiServiceProvider -- registers OpenAI package services, routes and views.
  */
 class OpenaiServiceProvider extends ServiceProvider
 {
@@ -30,7 +30,13 @@ class OpenaiServiceProvider extends ServiceProvider
     }
 
     /**
-     * Bootstrap package resources.
+     * Loads the pages and lists the package.
+     *
+     * Summary: loads the folders this package has.
+     * Issue: it also loaded database changes from a folder that never existed, so every start named a missing folder
+     * (found 2026-12-26).
+     * Solution: the line is gone, because the package keeps no table; an empty folder would only hide the mistake.
+     * Test: LoadedFoldersTest
      *
      * @return void
      */
@@ -38,7 +44,6 @@ class OpenaiServiceProvider extends ServiceProvider
     {
         $this->loadRoutesFrom(__DIR__ . '/../../routes/openai.php');
         $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'openai');
-        $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations');
 
         // Sidebar links — package-owned and auto-wired into the core registry.
         $registry = app(\hexa_core\Services\PackageRegistryService::class);
