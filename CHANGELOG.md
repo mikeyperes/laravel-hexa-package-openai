@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.3.1 - 2027-01-01
+- Fixed: a key replaced on the settings page is saved in the place it is read from. On a site whose key was saved by the ChatGPT package, a second key would have been stored and Code's terminals would have stayed on the old one.
+
 ## 2.3.0 - 2027-01-01
 - Added: everything the older ChatGPT package did: it offers OpenAI's models and chat to Hexa Core, searches for articles, rewrites an article, keeps the list of models, and has a playground page. `hexa_package_chatgpt\Services\ChatGptService` is now `hexa_package_openai\Services\ChatService`, with the same methods and answers.
 - Changed: one settings page and one key for chat, text vectors and recordings. A new key is saved encrypted.

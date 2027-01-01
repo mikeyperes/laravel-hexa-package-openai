@@ -2,7 +2,7 @@
     "name": "hexawebsystems/laravel-hexa-package-openai",
     "description": "Connects an app to OpenAI: chat, article writing, text vectors and turning recordings into text, with one key and one settings page.",
     "type": "library",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "license": "proprietary",
     "require": {
         "php": "^8.2",

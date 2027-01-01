@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'version' => '2.3.0',
+    'version' => '2.3.1',
 
     // Models offered until the list is read from OpenAI, with their price per million tokens.
     'models' => [

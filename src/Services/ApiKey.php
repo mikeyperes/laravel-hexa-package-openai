@@ -42,10 +42,23 @@ final class ApiKey
         return $this->get() !== '';
     }
 
-    /** Saves the key encrypted; it is the first one read from then on. */
+    /**
+     * Saves the key encrypted, in the place it is read from.
+     *
+     * Summary: replaces the key where it already is; a first key goes in this package's own place.
+     * Issue: Code's terminals keep using the older ChatGPT place, so a key replaced on this page under a new name would
+     * have left the terminals on the old key (found 2027-01-01, before it happened to anyone).
+     * Solution: one saved key at a time. Moving the terminals' key instead would change how live terminals sign in.
+     * Test: ApiKeyTest::test_a_replaced_key_stays_in_the_place_it_is_read_from.
+     */
     public function save(string $key): void
     {
-        $this->credentials->store('openai', 'api_key', trim($key));
+        $own = trim((string) $this->credentials->get('openai', 'api_key'));
+        $setting = trim((string) Setting::getValue('openai_api_key'));
+        $older = trim((string) $this->credentials->get('chatgpt', 'api_key'));
+        $place = $own === '' && $setting === '' && $older !== '' ? 'chatgpt' : 'openai';
+
+        $this->credentials->store($place, 'api_key', trim($key));
     }
 
     /** Gives the key for display: a fixed row of stars and the last four characters. */

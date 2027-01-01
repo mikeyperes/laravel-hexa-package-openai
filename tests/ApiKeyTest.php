@@ -50,6 +50,19 @@ final class ApiKeyTest extends TestCase
         $this->assertSame('fixture-new', app(ApiKey::class)->get());
     }
 
+    /** Replacing a key the older package saved changes that same key, so nothing that reads it there is left behind. */
+    public function test_a_replaced_key_stays_in_the_place_it_is_read_from(): void
+    {
+        $credentials = app(CredentialService::class);
+        $credentials->store('chatgpt', 'api_key', 'fixture-older');
+
+        app(ApiKey::class)->save('fixture-new');
+
+        $this->assertSame('fixture-new', $credentials->get('chatgpt', 'api_key'));
+        $this->assertSame('', (string) $credentials->get('openai', 'api_key'));
+        $this->assertSame('fixture-new', app(ApiKey::class)->get());
+    }
+
     /** The stars never tell how long a key is. */
     public function test_the_shown_key_has_a_fixed_length(): void
     {

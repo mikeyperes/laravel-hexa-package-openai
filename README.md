@@ -5,7 +5,7 @@ Connects the app to OpenAI: chat answers, article search and rewriting, text vec
 ## Identity
 
 - Kind: Laravel package, a connector to an outside service
-- Version: `2.3.0`
+- Version: `2.3.1`
 - Composer name: `hexawebsystems/laravel-hexa-package-openai`
 - PHP namespace: `hexa_package_openai`
 - Package slug: `openai`
@@ -77,7 +77,7 @@ Call Api\ChatClient::embed with plain text and a model ID such as text-embedding
 - `config/openai.php`: `models` (the packaged list with prices) and `preferred_models` (used when none is chosen, best first).
 - `openai_page_<page>`: whether a page of this package is shown.
 
-A key an older version saved still works. It is looked for in this order: the credential above, the setting `openai_api_key`, then the credential `chatgpt` / `api_key`.
+A key an older version saved still works, and a key the ChatGPT package saved is replaced in its own place, because Code's terminals read it there. It is looked for in this order: the credential above, the setting `openai_api_key`, then the credential `chatgpt` / `api_key`.
 
 ## What it calls
 
