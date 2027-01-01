@@ -3,7 +3,6 @@
 namespace hexa_package_openai\Services;
 
 use hexa_core\AI\Contracts\AiTransactionRecorder;
-use hexa_core\Models\Setting;
 use GuzzleHttp\Psr7\MultipartStream;
 use GuzzleHttp\Utils;
 use hexa_core\Security\Http\OutboundHttpException;
@@ -29,7 +28,7 @@ class WhisperService
      */
     public function transcribe(string $filePath, string $language = 'en'): array
     {
-        $apiKey = Setting::getValue('openai_api_key');
+        $apiKey = app(ApiKey::class)->get();
 
         if (empty($apiKey)) {
             return ['success' => false, 'text' => null, 'error' => 'OpenAI API key not configured.'];
@@ -58,7 +57,7 @@ class WhisperService
      */
     public function transcribeFromData(string $audioData, string $filename = 'recording.webm', string $language = 'en'): array
     {
-        $apiKey = Setting::getValue('openai_api_key');
+        $apiKey = app(ApiKey::class)->get();
 
         if (empty($apiKey)) {
             return ['success' => false, 'text' => null, 'error' => 'OpenAI API key not configured.'];

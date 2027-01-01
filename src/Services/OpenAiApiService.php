@@ -2,18 +2,18 @@
 
 namespace hexa_package_openai\Services;
 
-use hexa_core\Models\Setting;
 use GuzzleHttp\Utils;
 use hexa_core\Security\Http\SafeOutboundHttpClient;
 
+/** Lists the models a key may use and tests the connection. */
 class OpenAiApiService
 {
     private const API_BASE = "https://api.openai.com/v1";
 
+    /** Gives the saved key, or null when there is none. */
     public function getApiKey(): ?string
     {
-        $key = Setting::getValue("openai_api_key");
-        return is_string($key) && trim($key) !== "" ? trim($key) : null;
+        return app(ApiKey::class)->get() ?: null;
     }
 
     public function listModels(?string $token = null): array

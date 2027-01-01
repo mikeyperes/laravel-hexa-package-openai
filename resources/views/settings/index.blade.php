@@ -1,142 +1,234 @@
 @extends('layouts.app')
 @section('title', 'OpenAI Settings')
-
 @section('content')
-<div class="max-w-4xl mx-auto" x-data="openaiSettings()">
+<div class="max-w-4xl mx-auto space-y-6" x-data="{
+    hasToken: @js($hasApiKey),
+    showInput: @js(!$hasApiKey),
+    maskedKey: @js($maskedKey),
+    tokenInput: '',
+    saving: false,
+    testing: false,
+    syncing: false,
+    syncMode: null,
+    message: '',
+    messageType: 'success',
+    modelState: {{ \Illuminate\Support\Js::from($modelSync) }},
 
+    requestHeaders(includeJson = false) {
+        const headers = {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '',
+        };
+        if (includeJson) headers['Content-Type'] = 'application/json';
+        return headers;
+    },
 
-    {{-- Page Header --}}
-    <div class="mb-8">
-        <h1 class="text-2xl font-bold text-gray-900">OpenAI Settings</h1>
-        <p class="mt-1 text-sm text-gray-500">Configure your OpenAI API key for Whisper audio transcription.</p>
+    async readJson(response) {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.success === false) {
+            const validation = data.errors ? Object.values(data.errors).flat().join(' ') : '';
+            throw new Error(data.message || validation || 'Request failed.');
+        }
+        return data;
+    },
+
+    async saveToken() {
+        const apiKey = this.tokenInput.trim();
+        if (!apiKey) return;
+
+        this.saving = true;
+        this.message = '';
+        try {
+            const response = await fetch('{{ route('settings.openai.save') }}', {
+                method: 'POST',
+                headers: this.requestHeaders(true),
+                body: JSON.stringify({ api_key: apiKey }),
+            });
+            const data = await this.readJson(response);
+            this.message = data.message || 'API key saved.';
+            this.messageType = 'success';
+            this.maskedKey = data.masked_key || this.maskedKey;
+            this.hasToken = true;
+            this.showInput = false;
+            this.tokenInput = '';
+        } catch (error) {
+            this.message = error.message;
+            this.messageType = 'error';
+        }
+        this.saving = false;
+    },
+
+    cancelEdit() {
+        this.tokenInput = '';
+        this.showInput = !this.hasToken;
+    },
+
+    async testToken() {
+        this.testing = true;
+        this.message = '';
+        try {
+            const response = await fetch('{{ route('settings.openai.test') }}', {
+                method: 'POST',
+                headers: this.requestHeaders(),
+            });
+            const data = await this.readJson(response);
+            this.message = data.message || 'OpenAI API access is active.';
+            this.messageType = 'success';
+        } catch (error) {
+            this.message = error.message;
+            this.messageType = 'error';
+        }
+        this.testing = false;
+    },
+
+    async syncModels(purge = false) {
+        this.syncing = true;
+        this.syncMode = purge ? 'purge' : 'sync';
+        this.message = '';
+
+        try {
+            const response = await fetch(purge ? '{{ route('settings.openai.models.purge-sync') }}' : '{{ route('settings.openai.models.sync') }}', {
+                method: 'POST',
+                headers: this.requestHeaders(true),
+                body: JSON.stringify({ purge_cache: purge }),
+            });
+            const data = await this.readJson(response);
+            this.message = data.message || 'Model sync completed.';
+            this.messageType = 'success';
+            if (data.data) this.modelState = data.data;
+        } catch (error) {
+            this.message = error.message;
+            this.messageType = 'error';
+        }
+
+        this.syncing = false;
+        this.syncMode = null;
+    }
+}">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">OpenAI</h1>
+        <p class="mt-1 text-sm text-gray-500">The one OpenAI key for chat, article writing, text vectors and turning recordings into text.</p>
     </div>
 
-    {{-- Setup Instructions --}}
-    <div class="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-6">
-        <h3 class="text-sm font-semibold text-blue-900 mb-2">Setup Instructions</h3>
-        <ol class="text-sm text-blue-800 space-y-1 list-decimal list-inside">
-            <li>Go to <a href="https://platform.openai.com/api-keys" target="_blank" class="underline font-medium">platform.openai.com/api-keys</a> <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg></li>
-            <li>Click "Create new secret key"</li>
-            <li>Copy the key and paste it below</li>
-            <li>Click Save, then Test to verify</li>
-        </ol>
-        <p class="mt-2 text-xs text-blue-600">Whisper transcription costs ~$0.006/minute of audio.</p>
+    <div x-show="message" x-cloak class="rounded-lg border px-4 py-3 text-sm"
+         :class="messageType === 'success' ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'">
+        <span x-text="message"></span>
     </div>
 
-    {{-- API Key Card --}}
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm mb-6">
-        <div class="px-6 py-5 border-b border-gray-200">
-            <h2 class="text-lg font-semibold text-gray-900">API Key</h2>
+    <section class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-6 space-y-5">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0">
+                <h2 class="text-base font-semibold text-gray-900">API Key</h2>
+                <p class="mt-1 text-xs text-gray-500">Store or replace the OpenAI API key, then verify access from this page.</p>
+            </div>
+            <span class="inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium"
+                  :class="hasToken ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'">
+                <span x-text="hasToken ? 'Configured' : 'Not configured'"></span>
+            </span>
         </div>
-        <div class="p-6 space-y-6">
 
-            {{-- API Key Field --}}
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">OpenAI API Key</label>
-                <template x-if="!editKey">
-                    <div class="flex items-center gap-3">
-                        @if($hasApiKey)
-                            <input type="text" disabled value="••••••••" class="flex-1 px-4 py-2.5 bg-gray-100 border border-gray-200 rounded-lg text-sm font-mono text-gray-500 cursor-not-allowed">
-                        @else
-                            <input type="text" disabled placeholder="Not set" class="flex-1 px-4 py-2.5 bg-gray-100 border border-gray-200 rounded-lg text-sm font-mono text-gray-400 cursor-not-allowed">
-                        @endif
-                        <button type="button" @click="editKey = true"
-                            class="px-4 py-2.5 text-sm font-medium text-purple-600 border border-purple-300 rounded-lg hover:bg-purple-50 transition-colors">
-                            Change
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer"
+               class="inline-flex min-h-10 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-center text-sm font-medium text-blue-700 hover:bg-blue-100">
+                API Keys
+            </a>
+            <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer"
+               class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-100">
+                Billing &amp; Credits
+            </a>
+            <a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer"
+               class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-100">
+                Usage
+            </a>
+        </div>
+
+        <div class="border-t border-gray-200 pt-4 text-sm text-gray-600">
+            <h3 class="font-semibold text-gray-800">Setup and credit refresh</h3>
+            <ol class="mt-2 list-decimal space-y-1 pl-5">
+                <li>Create an API key from <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline">OpenAI API Keys</a>.</li>
+                <li>Add or confirm funds in <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline">Billing &amp; Credits</a>.</li>
+                <li>Paste the key below, save it, then click <strong>Test API Status</strong>.</li>
+                <li>Use <a href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer" class="font-medium text-blue-600 hover:underline">Usage</a> to review provider-side consumption.</li>
+            </ol>
+            <p class="mt-2 text-xs text-gray-500">OpenAI does not expose account credit balance through this connection test. After adding credit, verify it in Billing &amp; Credits and rerun Test API Status here.</p>
+        </div>
+
+        <div class="border-t border-gray-200 pt-4">
+            <template x-if="!showInput && hasToken">
+                <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+                    <div class="min-w-0 flex-1 truncate rounded-lg border border-gray-200 bg-gray-100 px-4 py-2.5 font-mono text-sm text-gray-600"
+                         x-text="maskedKey"
+                         aria-label="Stored API key ending"></div>
+                    <div class="grid shrink-0 grid-cols-2 gap-2 sm:flex">
+                        <button type="button" @click="showInput = true"
+                                class="inline-flex min-h-10 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100">
+                            Replace Key
+                        </button>
+                        <button type="button" @click="testToken()" :disabled="testing"
+                                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm font-medium text-green-700 hover:bg-green-100 disabled:opacity-50">
+                            <svg x-show="testing" x-cloak class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                            <span x-text="testing ? 'Testing...' : 'Test API Status'"></span>
                         </button>
                     </div>
-                </template>
-                <template x-if="editKey">
-                    <div class="flex items-center gap-3">
-                        <input type="text" x-model="apiKey"
-                            class="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors"
-                            placeholder="sk-...">
-                        <button type="button" @click="editKey = false; apiKey = ''"
-                            class="px-4 py-2.5 text-sm font-medium text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-                            Cancel
-                        </button>
-                    </div>
-                </template>
-            </div>
-
-            {{-- Save + Test Buttons --}}
-            <div class="flex items-center gap-3 pt-4 border-t border-gray-100">
-                <button type="button" @click="saveKey()" :disabled="saving"
-                    class="inline-flex items-center px-6 py-2.5 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors">
-                    <svg x-show="saving" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
-                    <span x-text="saving ? 'Saving...' : 'Save'"></span>
-                </button>
-                <button type="button" @click="testKey()" :disabled="testing"
-                    class="inline-flex items-center px-6 py-2.5 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 transition-colors">
-                    <svg x-show="testing" class="animate-spin -ml-1 mr-2 h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
-                    <span x-text="testing ? 'Testing...' : 'Test API Key'"></span>
-                </button>
-            </div>
-
-            {{-- Result Banner --}}
-            <template x-if="result.message">
-                <div class="rounded-lg px-4 py-3 text-sm font-medium flex items-center gap-2"
-                    :class="result.type === 'success' ? 'bg-green-50 border border-green-200 text-green-800' : 'bg-red-50 border border-red-200 text-red-800'">
-                    <template x-if="result.type === 'success'">
-                        <svg class="w-5 h-5 text-green-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    </template>
-                    <template x-if="result.type === 'error'">
-                        <svg class="w-5 h-5 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    </template>
-                    <span x-text="result.message"></span>
                 </div>
             </template>
 
+            <template x-if="showInput || !hasToken">
+                <div class="space-y-3">
+                    <div>
+                        <label for="openai-api-key" class="mb-1 block text-sm font-medium text-gray-700">OpenAI API Key</label>
+                        <input id="openai-api-key" type="password" x-model="tokenInput" maxlength="512"
+                               class="w-full min-w-0 rounded-lg border-2 border-gray-300 bg-white px-4 py-2.5 font-mono text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                               placeholder="Paste the full OpenAI API key" autocomplete="new-password">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 sm:flex">
+                        <button type="button" @click="saveToken()" :disabled="!tokenInput.trim() || saving"
+                                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+                            <svg x-show="saving" x-cloak class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                            <span x-text="saving ? 'Saving...' : 'Save API Key'"></span>
+                        </button>
+                        <button type="button" @click="cancelEdit()" x-show="hasToken"
+                                class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            </template>
         </div>
-    </div>
+    </section>
 
+    <section class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-6">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div class="min-w-0">
+                <h2 class="text-base font-semibold text-gray-900">Available Models</h2>
+                <div class="mt-2 space-y-1 text-xs text-gray-500">
+                    <p><span class="font-medium text-gray-700">Last updated:</span> <span x-text="modelState.last_synced_human || 'never'"></span></p>
+                    <p><span class="font-medium text-gray-700">Source:</span> <span x-text="modelState.source_label || 'Packaged Defaults'"></span></p>
+                </div>
+            </div>
+            <div class="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:w-auto">
+                <button type="button" @click="syncModels(false)" :disabled="syncing"
+                        class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-60">
+                    <svg x-show="syncing && syncMode === 'sync'" x-cloak class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span>Refresh Models</span>
+                </button>
+                <button type="button" @click="syncModels(true)" :disabled="syncing"
+                        class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60">
+                    <svg x-show="syncing && syncMode === 'purge'" x-cloak class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span>Purge Cache &amp; Refresh</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-4 space-y-2">
+            <template x-for="model in (modelState.models || [])" :key="model.id">
+                <div class="grid min-w-0 grid-cols-1 gap-1 rounded-lg bg-gray-50 px-4 py-2.5 text-sm sm:grid-cols-2 sm:items-center">
+                    <span class="min-w-0 font-medium text-gray-800" x-text="model.name"></span>
+                    <span class="min-w-0 break-all font-mono text-xs text-gray-400 sm:text-right" x-text="model.id"></span>
+                </div>
+            </template>
+        </div>
+    </section>
 </div>
-
-@push('scripts')
-<script>
-function openaiSettings() {
-    return {
-        apiKey: '',
-        editKey: false,
-        saving: false,
-        testing: false,
-        result: { type: '', message: '' },
-
-        async saveKey() {
-            this.saving = true;
-            this.result = { type: '', message: '' };
-            try {
-                const resp = await fetch('{{ route("settings.openai.save") }}', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Accept': 'application/json' },
-                    body: JSON.stringify({ openai_api_key: this.apiKey }),
-                });
-                const data = await resp.json();
-                this.result = { type: data.success ? 'success' : 'error', message: data.message };
-                if (data.success) { this.editKey = false; this.apiKey = ''; }
-            } catch (e) {
-                this.result = { type: 'error', message: 'Network error: ' + e.message };
-            }
-            this.saving = false;
-        },
-
-        async testKey() {
-            this.testing = true;
-            this.result = { type: '', message: '' };
-            try {
-                const resp = await fetch('{{ route("settings.openai.test") }}', {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Accept': 'application/json' },
-                });
-                const data = await resp.json();
-                this.result = { type: data.success ? 'success' : 'error', message: data.message };
-            } catch (e) {
-                this.result = { type: 'error', message: 'Network error: ' + e.message };
-            }
-            this.testing = false;
-        },
-    };
-}
-</script>
-@endpush
 @endsection

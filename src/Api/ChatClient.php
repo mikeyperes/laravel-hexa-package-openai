@@ -4,7 +4,7 @@ namespace hexa_package_openai\Api;
 
 use hexa_core\AI\Services\AiExecutionModelPolicy;
 use hexa_core\Security\Http\SafeOutboundHttpClient;
-use hexa_core\Services\CredentialService;
+use hexa_package_openai\Services\ApiKey;
 use RuntimeException;
 
 /** Provide chat without exposing provider secrets, tools or internal reasoning. */
@@ -18,11 +18,10 @@ final class ChatClient
         return $this->key() !== '';
     }
 
-    /** Resolve only this API's encrypted key and supported legacy storage. */
+    /** Gives the one saved key, or an empty text. */
     private function key(): string
     {
-        $keys = app(CredentialService::class);
-        return trim((string) ($keys->get('openai', 'api_key') ?: app(\hexa_package_openai\Services\OpenAiApiService::class)->getApiKey() ?: $keys->get('chatgpt', 'api_key')));
+        return app(ApiKey::class)->get();
     }
 
     /** Build native authentication headers without putting credentials in a URL. */

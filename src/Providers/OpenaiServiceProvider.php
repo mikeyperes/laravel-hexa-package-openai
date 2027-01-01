@@ -2,7 +2,10 @@
 
 namespace hexa_package_openai\Providers;
 
+use hexa_core\AI\Services\AiProviderRegistry;
 use Illuminate\Support\ServiceProvider;
+use hexa_package_openai\Services\ChatService;
+use hexa_package_openai\Services\OpenAiChatProvider;
 use hexa_package_openai\Services\WhisperService;
 use hexa_package_openai\Services\OpenAiApiService;
 
@@ -19,6 +22,8 @@ class OpenaiServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__ . '/../../config/openai.php', 'openai');
+
+        $this->app->singleton(ChatService::class);
 
         $this->app->singleton(WhisperService::class, function ($app) {
             return new WhisperService();
@@ -42,6 +47,10 @@ class OpenaiServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Core reaches OpenAI's models and chats only through this class, made when a list or a chat needs it. On a site
+        // that still has the older ChatGPT package, the one that signs up last answers, so both can be installed.
+        app(AiProviderRegistry::class)->register(OpenAiChatProvider::class);
+
         $this->loadRoutesFrom(__DIR__ . '/../../routes/openai.php');
         $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'openai');
 
@@ -61,11 +70,15 @@ class OpenaiServiceProvider extends ServiceProvider
             'settingsShellClass' => 'max-w-4xl',
             'docsSlug' => 'openai',
             'instructions' => [
-                'Create an API key in the OpenAI dashboard.',
-                'Store the key on the OpenAI settings page and test the connection.',
+                'Create or rotate the OpenAI API key from the OpenAI API Keys page.',
+                'Add funds or confirm payment details in OpenAI Billing & Credits.',
+                'Save the key, then run Test API Status to verify provider access.',
+                'Review account consumption on the OpenAI Usage page.',
             ],
             'apiLinks' => [
                 ['label' => 'OpenAI API Keys', 'url' => 'https://platform.openai.com/api-keys'],
+                ['label' => 'Billing & Credits', 'url' => 'https://platform.openai.com/settings/organization/billing/overview'],
+                ['label' => 'Usage', 'url' => 'https://platform.openai.com/usage'],
                 ['label' => 'OpenAI Docs', 'url' => 'https://platform.openai.com/docs'],
             ],
             ]);
@@ -87,7 +100,7 @@ class OpenaiServiceProvider extends ServiceProvider
         // Documentation
         if (class_exists(\hexa_core\Services\DocumentationService::class)) {
             app(\hexa_core\Services\DocumentationService::class)->register('openai', 'OpenAI API', 'hexawebsystems/laravel-hexa-package-openai', [
-                ['title' => 'Overview', 'content' => '<p>OpenAI API integration. Provides API key management and connection testing.</p>'],
+                ['title' => 'Overview', 'content' => '<p>OpenAI API integration. One key for chat, article writing, text vectors and recordings, with a test, the model list and a playground.</p>'],
             ]);
         }
     }
